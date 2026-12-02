@@ -16,6 +16,7 @@ permissions: {}
 jobs:
   purge:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       actions: write # deleting artifacts needs it; nothing else does
     steps:
