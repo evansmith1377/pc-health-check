@@ -5,75 +5,100 @@ What the Claude Code configuration in this directory does, and why.
 <!-- seed:permissions-baseline -->
 ## `settings.json` permissions
 
-Some commands are **allowed without a prompt**: inspecting the repository,
-building it, testing it, reading CI and PR status, and recording work in
-**local** git. That covers everything needed to do a piece of work and commit
-it. An agent that has to ask permission to run the test suite gets blanket
-approval by the third prompt, which is worse than a considered list.
+This list is tuned for **mostly autonomous** work. Claude edits files without
+asking (`defaultMode: acceptEdits`), and it can run, without a prompt, a
+whole task from first read to an open pull request: inspect, build, test,
+move and delete files, all local git (history rewrites included), push a
+feature branch and `gh pr create`. An agent that stops for approval every
+few minutes isn't autonomous, and people who get a prompt every few minutes
+start approving without reading.
 
-Other commands **always prompt**. That includes anything that **publishes**
-(`git push`, `git tag`, `gh pr create`, `gh release`, package publishing),
-**rewrites history** (`git reset`, `git rebase`, `git clean`), **deletes or moves
-files** (`rm`, `mv`, `cp`), **adds a dependency**, or **reaches the network**
-(`curl`, `wget`, `ssh`, `gh api`).
+### Where the line is
 
-Three rules keep that line honest:
+There are two kinds of "not allowed". An **`ask`** rule prompts in every mode,
+auto mode included. A command with **no rule** prompts in default mode, and in
+auto mode Claude's own classifier decides. So `ask` is kept short, for what
+must always prompt, and for dangerous forms of commands that are otherwise
+allowed. Everything else is left unlisted, so auto mode can use judgment
+instead of interrupting.
+
+Commands **always prompt** (`ask`) when their effect reaches shared state or
+can't be undone:
+
+- **The default branch, tags and releases:** `git push` naming `main` or
+  `master` (force or not), `--tags`, `--mirror`, deleting a remote branch
+  (`--delete`, `:branch`), `git tag`, `gh pr merge`, `gh release
+  create`/`edit`/`delete`/`upload`, `gh workflow run`, package publishing.
+  These change what other people build from. A bare `git push` while on
+  `main` names no branch and gets through, so **protect the default branch
+  on the server** (branch protection or a ruleset). That is the real guard.
+- **Git to a host the repo didn't name:** `git push`/`pull`/`fetch` to a URL
+  instead of a named remote. Git is allowed, so these need an `ask`.
+- **Deletes that reach outside the project:** recursive `rm` or
+  `find -delete` on an absolute path, `~`, `$HOME`, `..` or anything `.git`,
+  and `git clean`, which takes untracked files (no reflog) in one go.
+  Removing `dist` or `node_modules` doesn't prompt.
+
+**Unlisted** (a prompt in default mode, the classifier's call in auto mode):
+the network (`curl`, `wget`, `ssh`, `scp`, `gh api`), adding or removing
+packages, and one-off code (`node -e`, `python -c`, `npx -y`, `xargs`,
+`pwsh -Command`, `Invoke-Expression`). `docker` beyond read-only
+`ps`/`logs`/`inspect` stays unlisted too: it effectively has root.
+`WebSearch` is allowed; `WebFetch` still asks per domain.
+
+Local git that rewrites history (`git reset --hard`, `git rebase`,
+`git branch -D`, `git switch -C`, `git stash drop`) is **allowed**. The
+reflog keeps every commit those orphan for weeks, so `git reflog` undoes any
+of them. A force push to a feature branch is allowed too: that branch is the
+agent's own work in progress.
+
+### Three rules that keep the line honest
 
 - **A boundary is only as strong as its most general member.** `node -e`,
-  `python -c`, `npx -y`, `pwsh -Command` and `Invoke-Expression` are
-  general-purpose interpreters. They can fetch, delete, and run `git push`
-  themselves. They belong in `ask`, never `allow`. `Bash(...)` rules don't
+  `python -c`, `npx -y`, `pwsh -Command`, `Invoke-Expression` and `xargs`
+  can run anything, including `curl` or `git push origin main`, so they are
+  never *allowed*. Where a general command is allowed, its escape hatch is an
+  `ask`: `find -exec`/`-ok` and awk's `system()`, or every ask above becomes
+  a suggestion. So is `git rebase --exec`/`-x`, and `--output` on any git command, which
+  writes where it likes (a hook script included). `git fetch --upload-pack`
+  runs a command. Git accepts any unambiguous prefix of a long option, so the
+  rules match the shortest one (`--upl`, `--ex`, `--rece`). `git push
+  --receive-pack`/`--exec` name a program to run. `Bash(...)` rules don't
   bind the PowerShell tool, which has its own `PowerShell(...)` rules.
-- **Some writes look like searches.** `find -delete` and `-exec`, `sed -i`,
-  `awk 'print >'`, and `xargs` can all modify files, so they prompt too. So
-  does `--output` on any git command (`git log --output=<file>` writes where
-  it likes, a hook script included), and so does
-  `git fetch --upload-pack=<cmd>`, which runs a command. Git accepts any
-  unambiguous prefix of a long option, so the rules match the shortest one
-  (`--upl`, `--forc`).
+- **Project scripts are allowed by name, not wholesale.** `npm test` or
+  `dotnet build` run reviewed code from this repository. A blanket
+  `npm run:*` or `dotnet run:*` would also run a script that deploys, or a
+  file written a moment ago, so each script is allowed by name after reading
+  what it runs.
 - **Secrets are denied, not just unlisted.** `.env`, `.env.*`, `*.env`, key
   and certificate files (`.pem`, `.key`, `.p12`, `.pfx`) and SSH private keys
   (`id_rsa` and friends), at any depth, are in `deny`. That stops Claude's
-  file tools (Read, Grep, Glob) from loading them by accident. It does **not** bind the shell: allowed commands such as `cat`,
-  `sort` or `git show` can still print them. Taking a few readers off `allow`
-  wouldn't close that (there are always others) and would make every
-  `git log | head` prompt. claude-seed's `guard-secrets` hook, where
-  installed, refuses shell commands that name a secret file, which covers the
-  accidental case. Where secrets must be unreadable, turn on sandboxed Bash
-  (macOS, Linux and WSL2, not native Windows). The sandbox merges these
-  `Read(...)` denies into its filesystem rules, so the shell can't read the
-  files either.
+  file tools (Read, Grep, Glob) from loading them by accident. It does **not**
+  bind the shell: `cat` or `git show` can still print them. claude-seed's
+  `guard-secrets` hook, where installed, refuses shell commands that name a
+  secret file. Where secrets must be unreadable, turn on sandboxed Bash
+  (macOS, Linux and WSL2, not native Windows), which merges these denies
+  into its filesystem rules.
 
-Some commands are allowed on purpose:
-
-- **Project scripts are allowed by name, not wholesale.** `npm test`,
-  `npm run typecheck` or `dotnet build` run code from this repository, which is
-  version-controlled and reviewed, and no workflow survives a prompt for every
-  test run. But a blanket `npm run:*` would also let a script that runs
-  `docker compose up`, deploys or publishes skip the prompt its commands would
-  get on their own. So each script is allowed by name, after reading what it
-  runs.
-- **Local git includes verbs that can discard uncommitted work**, such as
-  `git checkout --`, `git restore`, and `git stash`. The list protects
-  *committed* history and anything already published, not the working tree.
-  The common **force** forms are the exception, and are in `ask`, which
-  overrides the broader `allow`: those that can overwrite a branch and orphan
-  unpushed commits (`git branch -D`/`-f`/`-M`/`-C`, `git checkout -B`,
-  `git switch -C`) and those that throw work away without the usual safety
-  check (`git checkout -f`, `git switch -f`/`--discard-changes`,
-  `git stash drop`/`clear`). They prompt before or after the branch name
-  (`git branch old -D`). `git fetch` from a named remote is allowed. With a
-  URL or a refspec (any `:`) it asks, because it can send data to any host or
-  move a branch the way `git branch -f` does. That rule is written
-  `git fetch *:**` because a rule ending in `:*` means "followed by
-  anything". Rules match text, so a combined flag (`git branch -Df`) still
-  gets through, and so does a quote or backslash inside an option in Bash
-  (`--out''put`). The PowerShell tool parses the command first, and `--%`,
-  splatting (`git @args`) or a `$env:` assignment make it prompt. Sandboxed
-  Bash or a PreToolUse hook is the way to make this airtight.
+Rules match text, so they are a guard against mistakes, not against a
+determined attacker. A combined flag (`rm -vr`, `git rebase -ix`) or a quote
+inside an option in Bash (`--ex''ec`) gets past an ask. The PowerShell tool
+parses the command first, and `--%`, splatting (`git @args`) or a `$env:`
+assignment make it prompt. Sandboxed Bash or a PreToolUse hook is the way to
+make this airtight.
 
 When you add an entry, put it on the right side of that line and say why here
-if it isn't obvious.
+if it isn't obvious. Personal overrides, stricter or looser, go in
+`.claude/settings.local.json`.
+
+### Auto-compact window
+
+`autoCompactWindow: 400000` makes a session compact its conversation at
+400K tokens instead of the window Claude Code picks for the model. On a
+1M-context model, the default lets a long autonomous task run far past the
+point where a smaller, summarised context works better and costs less per
+turn. Change it for the whole team here, or for yourself with `/autocompact`
+or in `.claude/settings.local.json`.
 <!-- /seed:permissions-baseline -->
 
 <!-- seed:guard-secrets -->
@@ -97,9 +122,22 @@ opens the file. Where secrets must be
 unreadable, use sandboxed Bash with `sandbox.filesystem.denyRead` (macOS,
 Linux and WSL2; not native Windows).
 
-It can't tell naming from reading, so `echo .env >> .gitignore` is refused
-too. Edit `.gitignore` with the Edit tool instead.
+Naming a file isn't always reading it, and three common shapes pass:
+redirection targets (`echo 'X=1' >> .env` writes and prints nothing),
+`echo`/`printf` arguments (`echo .env >> .gitignore` prints the word), and
+here-doc bodies sent to a non-interpreter (a commit message or
+`cat > notes.md <<'EOF'` that mentions `.env`). A command substitution
+(`echo $(cat .env)`), an input redirect (`< .env`), or a body fed to a shell or
+interpreter (`bash <<EOF`, `python3 - <<PY`) is still scanned, because it can read.
 
 Repo-specific secret files go in the `deny=( )` list at the top of the hook,
 and false positives in `allow=( )`, one extended regex per line.
 <!-- /seed:guard-secrets -->
+
+<!-- seed:grilling -->
+## `skills/grilling/`
+
+Vendored from [mattpocock/skills](https://github.com/mattpocock/skills)
+(`skills/productivity/grilling`, MIT) at `abeeaf95660ba9e8b7c753eb38f441ca707a8823`.
+Don't edit it here; re-seed to update it.
+<!-- /seed:grilling -->
