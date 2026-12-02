@@ -1,6 +1,6 @@
 {
   "source": "evansmith1377/claude-seed",
-  "commit": "77860563a8161cc6163eac5a07046c5c4eb8a741",
+  "commit": "dba1c78c6f2df3d765c591c9aa35c63bd8d16df2",
   "seededAt": "2026-10-30",
   "capabilities": {
     "claude-md-house-style": {
@@ -25,11 +25,13 @@
       "placeholders": {},
       "adaptations": [
         "the powershell pack, which the catch-up issue predates (claude-seed#9)",
-        "allow ./build.ps1 and ./tests/run-tests.ps1 by exact invocation in both tools (pwsh -NoProfile -File in Bash and PowerShell, and direct in PowerShell); PCHealthCheck.ps1 itself stays prompted"
+        "allow ./build.ps1 and ./tests/run-tests.ps1 by exact invocation in both tools (pwsh -NoProfile -File in Bash and PowerShell, and direct in PowerShell); PCHealthCheck.ps1 itself stays prompted",
+        "autoCompactWindow 400000 and the README Auto-compact part at the end of the section, taken ahead of claude-seed's matching change (after v2026.12.02)"
       ],
       "files": {
-        ".claude/settings.json#permissions": "sha256:4f123bc7b534c119d58b951737907d42043cd000431853868e8cfdde394303ba",
-        ".claude/README.md": "sha256:ae6ccc1abb7e9c8181e787f781bbdb17e473d0bd4903cff3c8e42a1513d3216f"
+        ".claude/settings.json#permissions": "sha256:4764fc9710ea72d09fb161c361b452a7d91e6342f0a799e7a3567344436f31aa",
+        ".claude/README.md": "sha256:bd8c2c6015e2f2155e7f56daa49b8f9ca381d2afcc5286bdfc35b8b7982a07c9",
+        ".claude/settings.json#autoCompactWindow": "sha256:ad1e2e29fe1631ddf7bedaadffe63c4efd61e6909a1ed0648e7b9645bd27dab5"
       }
     },
     "guard-secrets": {
@@ -40,15 +42,16 @@
         ".gitattributes: *.sh text eol=lf, since * text=auto would check hooks out with CRLF on Windows"
       ],
       "files": {
-        ".claude/hooks/guard-secrets.sh": "sha256:9a525b5bc2ddeb823b9255ebd26a62cf997ef5900da00ae026407e75fa004233",
+        ".claude/hooks/guard-secrets.sh": "sha256:55122ce891ed800c393fc1ebbe180f015a865ce2523544f11d012987873b3c9f",
         ".claude/settings.json#hooks.PreToolUse:.claude/hooks/guard-secrets.sh": "sha256:6d6d4160cccdba5f9e93be0c865ce34f44b212d7c32e39f1d8c4a353d6c12516",
-        ".claude/README.md": "sha256:6e6d030ad9408f7ed5a7a63cffb17bc827c5103a0456d03f86da52e5fa5f191a"
+        ".claude/README.md": "sha256:e7e699748aa5eb137de1acae71be63a296e4d594d225faeb8120cf2acc7e5919"
       }
     },
     "github-hygiene": {
       "members": [
         "dependabot",
-        "pr-template"
+        "pr-template",
+        "repo-settings"
       ],
       "variant": null,
       "placeholders": {
@@ -56,11 +59,13 @@
       },
       "adaptations": [
         "dependabot: actions only (no package manager)",
-        "pr-template adds read-only scanning, stock-Windows and docs checks"
+        "pr-template adds read-only scanning, stock-Windows and docs checks",
+        "repo-settings: allow_auto_merge false (no ruleset or branch protection on main); squash-only matches the history (no merge commits)"
       ],
       "files": {
         ".github/dependabot.yml": "sha256:84733086b09b5c557ee9f27f8c6c9719bf934ac7c28a45fc18d816dfa1ffe8b5",
-        ".github/pull_request_template.md": "sha256:a8aaa04bb8d9e592af975a0f6e260897696ef99c1689bc5bf82825ec941ff12f"
+        ".github/pull_request_template.md": "sha256:a8aaa04bb8d9e592af975a0f6e260897696ef99c1689bc5bf82825ec941ff12f",
+        ".github/repo-settings.json": "sha256:425d00b25b790e0a310f5417be50a953f192551f2c5c879b4945d28bccc7e481"
       }
     },
     "roster-review": {
@@ -78,6 +83,43 @@
         ".claude/agents/security-reviewer.md": "sha256:5450ddfca61ae2c4784cb0ca29e8c2c89323756ea2993c79ac1a0ebe21add241",
         ".claude/agents/performance-reviewer.md": "sha256:ca07e26f0c07ddb44c3d3985f8248f789a50cf943d77cceee8d2d25478d266b9",
         ".claude/agents/maintainability-reviewer.md": "sha256:2446bd05c67bb46920e95210c115789296b983e3ff918d9a62f8f8edad7fe855"
+      }
+    },
+    "steward": {
+      "members": null,
+      "variant": null,
+      "placeholders": {
+        "CHECK_COMMAND": "./tests/run-tests.ps1",
+        "FLAKE_POLICY": "the repo's CLAUDE.md, or the owner when it says nothing",
+        "MERGE_METHOD": "squash"
+      },
+      "adaptations": [
+        "owner's-call list: CSP and headers dropped (none in this repo); adds a scan that changes the PC or a quick fix that runs without asking (CLAUDE.md: scanning is read-only)",
+        "Dependabot section kept (.github/dependabot.yml exists)"
+      ],
+      "files": {
+        ".claude/skills/steward/SKILL.md": "sha256:35ea5a53bd04c18b8796c688af6f4e1c9cc95313b7bfec6e43156ad8220dd4d8"
+      }
+    },
+    "grilling": {
+      "members": null,
+      "variant": null,
+      "placeholders": {},
+      "adaptations": [],
+      "files": {
+        ".claude/skills/grilling/SKILL.md": "sha256:a146842ed93ca43d833550fa9adf02e58cb63c83fea9d4b4522995b82242d4e2",
+        ".claude/skills/grilling/LICENSE": "sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5",
+        ".claude/skills/grilling/agents/openai.yaml": "sha256:1411d7df7d99b7e621a1ff8283c8133cc2464be63d064e52d8ce169c6800ee9b",
+        ".claude/README.md": "sha256:bc4451732b2958b68239988615db0250724f301debe77e0daa2f0d3de7d1f031"
+      }
+    },
+    "arena": {
+      "members": null,
+      "variant": null,
+      "placeholders": {},
+      "adaptations": [],
+      "files": {
+        ".claude/skills/arena/SKILL.md": "sha256:40089de0e3a0904489e7ea794553e21bd5eaacab9311679cce51f4ef8dc3835b"
       }
     }
   }
