@@ -129,7 +129,7 @@ here-doc bodies sent to `cat`, `tee`, `patch`, `git commit`/`apply`/`am`/`notes`
 or `gh pr`/`issue`/`api`/`release`/`gist` (a commit message or
 `cat > notes.md <<'EOF'` that mentions `.env`). A command or process
 substitution (`echo $(cat .env)`, `echo >(cat .env)`), an input redirect
-(`< .env`), a body sent anywhere else (`bash <<EOF`, `source /dev/stdin <<EOF`)
+(`< .env`, `<> .env`), `echo` text piped on (`echo .env | xargs cat`), a body sent anywhere else (`bash <<EOF`, `source /dev/stdin <<EOF`)
 or piped on to anything else (`cat <<EOF | sh`), a body with an unquoted
 delimiter that holds `$(` or a backtick (bash runs it), and an `echo` at the
 start of a new line (it may be PHP's or Ruby's) are still scanned, because they

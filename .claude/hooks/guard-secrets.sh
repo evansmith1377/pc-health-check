@@ -221,6 +221,11 @@ done
 scan="${scan//$Q/ }"
 literal_ok=1
 [[ $scan == *'$('* || $scan == *'`'* || $scan == *'>('* || $scan == *'<('* ]] && literal_ok=0
+# A pipe hands the "literal" words to a program (`echo .env | xargs cat`).
+nopipe="${scan//||/ }"
+[[ $nopipe == *'|'* ]] && literal_ok=0
+# `<>` opens its target for reading too, so it isn't a write-only redirect.
+scan="${scan//<>/ ; }"
 scan="${scan//[;|&<]/ ; }"
 scan="${scan//>/ > }"
 

@@ -39,12 +39,12 @@
       "placeholders": {},
       "adaptations": [
         ".gitattributes: *.sh text eol=lf, since * text=auto would check hooks out with CRLF on Windows",
-        "hook and README note taken from claude-seed ed85020 ahead of the locked commit: guard-secrets security fixes (claude-seed#47, #48)"
+        "hook and README note taken from claude-seed e2d3577 ahead of the locked commit: guard-secrets security fixes (claude-seed#47, #48, #49)"
       ],
       "files": {
-        ".claude/hooks/guard-secrets.sh": "sha256:b71228f95df8ed1139114fda227646d548b4e32dc297e7a006c0ce419ec5d0a2",
+        ".claude/hooks/guard-secrets.sh": "sha256:e04548c2127496bf00a05929bc2dcd5cf97167fbcba67d1abc83c7748c3d114e",
         ".claude/settings.json#hooks.PreToolUse:.claude/hooks/guard-secrets.sh": "sha256:6d6d4160cccdba5f9e93be0c865ce34f44b212d7c32e39f1d8c4a353d6c12516",
-        ".claude/README.md": "sha256:73629c73ce7c47d858d8ae2842dd3078e225a73baeaf7b1cdcbd004862af0595"
+        ".claude/README.md": "sha256:a4c6adf5c6091576bf147bc7f74153aab3477caf29f88b3c5ad8cb958c836171"
       }
     },
     "github-hygiene": {
