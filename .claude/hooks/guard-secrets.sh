@@ -81,6 +81,9 @@ for _ in 1 2 3 4 5 6 7 8; do
   after="${scan#*<<}"
   # A here-string (<<<) is a word, not a body: scan it as usual.
   [[ $after == '<'* ]] && { scan="$before ${after#<}"; continue; }
+  # A backslash can sit in the delimiter (`<<E\OF` ends at EOF) or the body, and
+  # it's blanked by now, so where the body ends can't be told: keep it.
+  ((bs)) && { scan="$before $after"; continue; }
   # Only the head of $after: a regex or glob over a heredoc-sized string is slow.
   # The delimiter is the whole word, quotes removed (`<<END-NOTES`, `<<E'O'F`).
   [[ ${after:0:200} =~ ^-?[[:space:]]*([^[:space:]\;\|\&\<\>\(\)]+) ]] || { scan="$before $after"; continue; }
@@ -126,6 +129,20 @@ for _ in 1 2 3 4 5 6 7 8; do
     if ((b > o)); then outer="${ctx:0:b}" inner="${ctx:b+1}"; else outer="${ctx:0:o}" inner="${ctx:o+2}"; fi
     [[ $inner == *[\;\|\&\)\`]* ]] && keep=1
     stages+=("${outer##*[;|&]}")
+    # Its output becomes arguments, so it must be a message (`git commit -m "$(`,
+    # `gh pr create --body "$(`), not a file name for `cat $(` or `git commit -F $(`.
+    ow="${outer%[\"$Q]}"
+    ow="${ow%"${ow##*[![:space:]]}"}"
+    ow="${ow##*[[:space:]]}"
+    ow="${ow%=}"
+    op="${outer##*[;|&]}"
+    read -r op _ <<<"${op//$NL/ }"
+    # Per program: git's -t is --template, which names a file.
+    case "${op##*/}" in
+      git) [[ $ow =~ ^(-m|--message)$ ]] || keep=1 ;;
+      gh) [[ $ow =~ ^(-b|--body|-t|--title|-n|--notes)$ ]] || keep=1 ;;
+      *) keep=1 ;;
+    esac
   fi
   for stage in "${stages[@]}"; do
     ((keep)) && break
@@ -167,7 +184,15 @@ for _ in 1 2 3 4 5 6 7 8; do
   tail=""
   found=0
   lead=""
+  first=1
+  pend=""
   for word in "${words[@]}"; do
+    # The rest of the `<<EOF` line is commands, not body (`cat <<EOF; cat .env`).
+    # The `;` before NL is the line break's own; a real one is kept.
+    if ((first)); then
+      if [[ $word == "$NL" ]]; then first=0; elif [[ $word == ';' ]]; then pend+=" ;"; else tail+="$pend $word"; pend=""; fi
+      continue
+    fi
     if ((found == 2)); then
       tail+=" $word"
     elif ((found)); then
