@@ -1,6 +1,6 @@
 {
   "source": "evansmith1377/claude-seed",
-  "commit": "dba1c78c6f2df3d765c591c9aa35c63bd8d16df2",
+  "commit": "c03c2582abdcaafca7dd7a00be7a476d908e354a",
   "seededAt": "2026-10-30",
   "capabilities": {
     "claude-md-house-style": {
@@ -25,8 +25,7 @@
       "placeholders": {},
       "adaptations": [
         "the powershell pack, which the catch-up issue predates (claude-seed#9)",
-        "allow ./build.ps1 and ./tests/run-tests.ps1 by exact invocation in both tools (pwsh -NoProfile -File in Bash and PowerShell, and direct in PowerShell); PCHealthCheck.ps1 itself stays prompted",
-        "autoCompactWindow 400000 and the README Auto-compact part at the end of the section, taken ahead of claude-seed's matching change (after v2026.12.02)"
+        "allow ./build.ps1 and ./tests/run-tests.ps1 by exact invocation in both tools (pwsh -NoProfile -File in Bash and PowerShell, and direct in PowerShell); PCHealthCheck.ps1 itself stays prompted"
       ],
       "files": {
         ".claude/settings.json#permissions": "sha256:4764fc9710ea72d09fb161c361b452a7d91e6342f0a799e7a3567344436f31aa",
