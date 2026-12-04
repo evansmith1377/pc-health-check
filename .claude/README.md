@@ -125,10 +125,15 @@ Linux and WSL2; not native Windows).
 Naming a file isn't always reading it, and three common shapes pass:
 redirection targets (`echo 'X=1' >> .env` writes and prints nothing),
 `echo`/`printf` arguments (`echo .env >> .gitignore` prints the word), and
-here-doc bodies sent to a non-interpreter (a commit message or
-`cat > notes.md <<'EOF'` that mentions `.env`). A command substitution
-(`echo $(cat .env)`), an input redirect (`< .env`), or a body fed to a shell or
-interpreter (`bash <<EOF`, `python3 - <<PY`) is still scanned, because it can read.
+here-doc bodies sent to `cat`, `tee`, `patch`, `git commit`/`apply`/`am`/`notes`/`tag`
+or `gh pr`/`issue`/`api`/`release`/`gist` (a commit message or
+`cat > notes.md <<'EOF'` that mentions `.env`). A command or process
+substitution (`echo $(cat .env)`, `echo >(cat .env)`), an input redirect
+(`< .env`), a body sent anywhere else (`bash <<EOF`, `source /dev/stdin <<EOF`)
+or piped on to anything else (`cat <<EOF | sh`), a body with an unquoted
+delimiter that holds `$(` or a backtick (bash runs it), and an `echo` at the
+start of a new line (it may be PHP's or Ruby's) are still scanned, because they
+can read. Quote the delimiter (`<<'EOF'`) for text that mentions one.
 
 Repo-specific secret files go in the `deny=( )` list at the top of the hook,
 and false positives in `allow=( )`, one extended regex per line.
