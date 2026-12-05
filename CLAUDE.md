@@ -17,7 +17,11 @@ All from the repo root, in PowerShell.
 | Run the script alone | `./PCHealthCheck.ps1` (scans this PC and writes an HTML report) |
 
 **Full check:** `./tests/run-tests.ps1`, the build and Pester run CI does on
-`windows-latest`. Releases are cut by dispatching `release.yml`, which versions
+`windows-latest`, but only while the repository variable `RUN_HEAVY_CI` is
+`true`. Until then CI's `test` job reports as skipped, so run the full check
+before merging and say so in the PR, or run one branch's suite with
+`gh workflow run ci.yml --ref <branch>`. To turn heavy CI on:
+`gh variable set RUN_HEAVY_CI --body true`. The release workflow is never gated. Releases are cut by dispatching `release.yml`, which versions
 by UTC date and time.
 
 ## Layout
