@@ -114,7 +114,7 @@ Install-Module Pester -MinimumVersion 5.5.0 -Scope CurrentUser   # once
 .\tests\run-tests.ps1 -ExcludeTag Slow
 ```
 
-CI runs the full suite on every push and pull request.
+CI runs the full suite on every push and pull request while the repository variable `RUN_HEAVY_CI` is `true`, and on any manual run of `ci.yml`.
 
 ## Releases
 
