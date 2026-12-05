@@ -1,7 +1,7 @@
 {
   "source": "evansmith1377/claude-seed",
-  "commit": "c03c2582abdcaafca7dd7a00be7a476d908e354a",
-  "seededAt": "2026-10-30",
+  "commit": "fd719b8e99620dc51f1ac7be3820fcd1999b26db",
+  "seededAt": "2026-12-05",
   "capabilities": {
     "claude-md-house-style": {
       "members": null,
@@ -28,8 +28,8 @@
         "allow ./build.ps1 and ./tests/run-tests.ps1 by exact invocation in both tools (pwsh -NoProfile -File in Bash and PowerShell, and direct in PowerShell); PCHealthCheck.ps1 itself stays prompted"
       ],
       "files": {
-        ".claude/settings.json#permissions": "sha256:4764fc9710ea72d09fb161c361b452a7d91e6342f0a799e7a3567344436f31aa",
-        ".claude/README.md": "sha256:bd8c2c6015e2f2155e7f56daa49b8f9ca381d2afcc5286bdfc35b8b7982a07c9",
+        ".claude/settings.json#permissions": "sha256:582e8ca336f7ca246e1f4e030869be5d665f3c904796c7f3c72a35134eac6170",
+        ".claude/README.md": "sha256:4af7b5de9570c644f1cc9d7d34f761446868fe6e61141daa5ac4477679bdb975",
         ".claude/settings.json#autoCompactWindow": "sha256:ad1e2e29fe1631ddf7bedaadffe63c4efd61e6909a1ed0648e7b9645bd27dab5"
       }
     },
@@ -38,8 +38,7 @@
       "variant": null,
       "placeholders": {},
       "adaptations": [
-        ".gitattributes: *.sh text eol=lf, since * text=auto would check hooks out with CRLF on Windows",
-        "hook and README note taken from claude-seed e2d3577 ahead of the locked commit: guard-secrets security fixes (claude-seed#47, #48, #49)"
+        ".gitattributes: *.sh text eol=lf, since * text=auto would check hooks out with CRLF on Windows"
       ],
       "files": {
         ".claude/hooks/guard-secrets.sh": "sha256:e04548c2127496bf00a05929bc2dcd5cf97167fbcba67d1abc83c7748c3d114e",

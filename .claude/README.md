@@ -34,10 +34,13 @@ can't be undone:
   on the server** (branch protection or a ruleset). That is the real guard.
 - **Git to a host the repo didn't name:** `git push`/`pull`/`fetch` to a URL
   instead of a named remote. Git is allowed, so these need an `ask`.
-- **Deletes that reach outside the project:** recursive `rm` or
-  `find -delete` on an absolute path, `~`, `$HOME`, `..` or anything `.git`,
+- **Recursive deletes:** every recursive `rm` and every `find -delete`,
   and `git clean`, which takes untracked files (no reflog) in one go.
-  Removing `dist` or `node_modules` doesn't prompt.
+  Rules match text, not the path the shell will expand, so asks aimed only
+  at outside paths missed quoted ones (`"$HOME"`), a `..` mid-path and
+  globs (`.g*` reaches `.git`). The asks catch combined flags (`rm -vrf`)
+  and a recursive flag after the target (`rm ~/x -r`). Removing a single
+  file (`rm -f a.txt`) doesn't prompt; `rm -rf dist` does.
 
 **Unlisted** (a prompt in default mode, the classifier's call in auto mode):
 the network (`curl`, `wget`, `ssh`, `scp`, `gh api`), adding or removing
@@ -81,7 +84,7 @@ agent's own work in progress.
   into its filesystem rules.
 
 Rules match text, so they are a guard against mistakes, not against a
-determined attacker. A combined flag (`rm -vr`, `git rebase -ix`) or a quote
+determined attacker. A combined flag (`git rebase -ix`) or a quote
 inside an option in Bash (`--ex''ec`) gets past an ask. The PowerShell tool
 parses the command first, and `--%`, splatting (`git @args`) or a `$env:`
 assignment make it prompt. Sandboxed Bash or a PreToolUse hook is the way to
