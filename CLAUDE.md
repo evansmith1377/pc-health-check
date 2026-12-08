@@ -45,6 +45,29 @@ by UTC date and time.
   for a fix) in the same change, and gets a Pester test.
 - `.ps1` files are CRLF (`.gitattributes`); keep them that way.
 
+<!-- seed:stack-dotnet-desktop -->
+## Windows desktop (.NET)
+
+- **Build only with what ships in Windows.** The app targets .NET Framework
+  4.8 and compiles with the in-box C# 5 `csc.exe`, so there is no SDK to
+  pin and no `global.json`; 4.8 is supported for as long as the Windows
+  that ships it. The compiler comes from the runner's Windows, so release
+  builds belong on a pinned runner image (`windows-2025`, not
+  `windows-latest`); `release.yml` still uses `windows-latest`.
+- **Mutable state lives under `%LocalAppData%\PCHealthCheck`** (where the
+  app extracts the script), never beside the executable or relative to the
+  working directory. Reports the user asked for go to their Documents
+  folder.
+- **The UI thread never waits on I/O.** The scan runs as a child process
+  whose output is read asynchronously and handed to the UI with
+  `Dispatcher.BeginInvoke`, and Stop kills that process. New slow work
+  (a process, a file, the registry, the network) runs off the UI thread the
+  same way, and touches controls only through the dispatcher.
+- **Keep per-monitor DPI awareness and `asInvoker` in `gui/app.manifest`**,
+  so the app never auto-elevates. Elevation is asked for only by the deep
+  scan and Admin quick fixes, through `runas`, after the user clicks.
+<!-- /seed:stack-dotnet-desktop -->
+
 <!-- seed:claude-md-house-style -->
 ## Working agreements
 

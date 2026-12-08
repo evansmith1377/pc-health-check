@@ -13,7 +13,7 @@
         "CLAUDE.md written from the survey above the section (commands, layout, read-only scanning, no dependencies, C# 5, docs per check, CRLF scripts)"
       ],
       "files": {
-        "CLAUDE.md": "sha256:b535640f061ba83e03456badc8ee9027177224104ff019c53d5ed3b0c8d63387"
+        "CLAUDE.md": "sha256:e85443f51c4fda511e8e40f8fb311d4d7b4dc33c2578edbbe80c57ffe915eab2"
       }
     },
     "permissions-baseline": {
@@ -119,6 +119,24 @@
       "adaptations": [],
       "files": {
         ".claude/skills/arena/SKILL.md": "sha256:40089de0e3a0904489e7ea794553e21bd5eaacab9311679cce51f4ef8dc3835b"
+      }
+    },
+    "stack-dotnet-desktop": {
+      "members": null,
+      "variant": null,
+      "placeholders": {},
+      "adaptations": [
+        "inserted after Rules for this repo, before the house-style section",
+        "LTS/SDK bullet rewritten: .NET Framework 4.8 and the in-box C# 5 csc.exe, no SDK and no global.json; keeps the pinned-runner rule because csc comes from the runner Windows, and notes release.yml still uses windows-latest",
+        "skipped the format/analyzer bullet: no dotnet format or analyzers in this toolchain",
+        "LocalAppData bullet names %LocalAppData%\\PCHealthCheck, where ExtractScript writes, and notes reports go to Documents",
+        "UI-thread bullet describes the child process, async output, Dispatcher.BeginInvoke and Stop killing the process, instead of a task and cancellation token and collection synchronization",
+        "dropped the testable-without-a-window bullet: tests are Pester suites, with no constructor-injected view models",
+        "dropped the version/SHA256/SBOM/signing bullet: CLAUDE.md already says release.yml versions by UTC date, and there is no SBOM or signing step",
+        "last bullet: dropped updates-after-exit (no updater); kept per-monitor DPI and asInvoker, both declared in gui/app.manifest, and named the runas elevation for deep scan and Admin fixes"
+      ],
+      "files": {
+        "CLAUDE.md": "sha256:e85443f51c4fda511e8e40f8fb311d4d7b4dc33c2578edbbe80c57ffe915eab2"
       }
     }
   }
