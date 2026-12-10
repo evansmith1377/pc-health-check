@@ -26,14 +26,22 @@ Commands **always prompt** (`ask`) when their effect reaches shared state or
 can't be undone:
 
 - **The default branch, tags and releases:** `git push` naming `main` or
-  `master` (force or not), `--tags`, `--mirror`, deleting a remote branch
-  (`--delete`, `:branch`), `git tag`, `gh pr merge`, `gh release
-  create`/`edit`/`delete`/`upload`, `gh workflow run`, package publishing.
-  These change what other people build from. A bare `git push` while on
-  `main` names no branch and gets through, so **protect the default branch
-  on the server** (branch protection or a ruleset). That is the real guard.
-- **Git to a host the repo didn't name:** `git push`/`pull`/`fetch` to a URL
-  instead of a named remote. Git is allowed, so these need an `ask`.
+  `master`, `--tags`, `--follow-tags`, a `refs/tags/` refspec, `--mirror`,
+  deleting a remote branch (`--delete`, `-d`, `:branch`), `git tag`, `gh pr
+  merge`, `gh release create`/`edit`/`delete`/`upload`, `gh workflow run`,
+  package publishing. These change what other people build from. A bare
+  `git push` while on `main` names no branch and gets through, so **protect
+  the default branch on the server** (branch protection or a ruleset). That
+  is the real guard.
+- **Overwriting remote history:** every force push, to any branch: `-f`,
+  `--force`, `--force-with-lease`, `--force-if-includes` and a `+refspec`.
+  The reflog that makes local rewrites safe is on this machine, and a force
+  push drops commits from the remote, someone else's included. A bare
+  `git push -f` on `main` also names no branch, so no `main` ask sees it.
+- **Git or gh to a place the session didn't name:** `git push`/`pull`/`fetch`
+  to a URL instead of a named remote, and `gh pr create`/`comment`/`edit`
+  with `--repo`/`-R`, which posts to any repository on GitHub, a stranger's
+  public one included. Both are allowed otherwise, so these need an `ask`.
 - **Recursive deletes:** every recursive `rm` and every `find -delete`,
   and `git clean`, which takes untracked files (no reflog) in one go.
   Rules match text, not the path the shell will expand, so asks aimed only
@@ -45,15 +53,29 @@ can't be undone:
 **Unlisted** (a prompt in default mode, the classifier's call in auto mode):
 the network (`curl`, `wget`, `ssh`, `scp`, `gh api`), adding or removing
 packages, and one-off code (`node -e`, `python -c`, `npx -y`, `xargs`,
-`pwsh -Command`, `Invoke-Expression`). `docker` beyond read-only
-`ps`/`logs`/`inspect` stays unlisted too: it effectively has root.
-`WebSearch` is allowed; `WebFetch` still asks per domain.
+`pwsh -Command`, `Invoke-Expression`). `sed` and `awk` are in that last
+group: their program is code (awk's `print | "sh"`, `getline` and `>`,
+sed's `e` command and `w` flag), the dangerous part is a character inside
+it, and no rule can tell `sed -n '1,9p'` from `sed -n '1e curl …'`. Use
+`head`, `tail`, `grep`, `cut` or the Read tool for reading. They aren't
+`ask`, because that would prompt in auto mode too, and ask beats allow, so
+nothing could carve the read-only uses back out. `docker` beyond
+`ps`/`images` and `docker compose ps`/`logs` stays unlisted too: it
+effectively has root, and `docker logs`/`inspect` read any container on the
+machine, another project's env secrets included, where `compose logs` stays
+in this project. `WebSearch` is allowed; `WebFetch` still asks per domain.
 
 Local git that rewrites history (`git reset --hard`, `git rebase`,
 `git branch -D`, `git switch -C`, `git stash drop`) is **allowed**. The
 reflog keeps every commit those orphan for weeks, so `git reflog` undoes any
-of them. A force push to a feature branch is allowed too: that branch is the
-agent's own work in progress.
+of them. A force push is not local, so it asks (above). After a rebase,
+approve the `--force-with-lease` push, or push to a new branch name.
+
+`gh pr create`, `comment` and `edit` on this repository are allowed even
+though they post text where others can read it. That is the step the
+autonomous task ends with, and `git push` already sends anything to the
+same repository, so an ask there would add a prompt to every task without
+closing the channel.
 
 ### Three rules that keep the line honest
 
@@ -61,8 +83,15 @@ agent's own work in progress.
   `python -c`, `npx -y`, `pwsh -Command`, `Invoke-Expression` and `xargs`
   can run anything, including `curl` or `git push origin main`, so they are
   never *allowed*. Where a general command is allowed, its escape hatch is an
-  `ask`: `find -exec`/`-ok` and awk's `system()`, or every ask above becomes
-  a suggestion. So is `git rebase --exec`/`-x`, and `--output` on any git command, which
+  `ask`: `find -exec`/`-execdir`/`-ok` and `-fprint`/`-fls` (which write
+  where they like), `rg --pre` and `sort --compress-program` (each runs a
+  program), or every ask above becomes a suggestion. Writing into `.git`
+  is running a program too: a file in `.git/hooks` runs on the next allowed
+  `git commit`, and `.git/config` can name programs (`core.hooksPath`,
+  `core.fsmonitor`). So `cp`, `mv`, `ln`, `tee` and `sort -o` ask when
+  `.git` is in the command, and the Edit and Write tools ask under any
+  `.git` (`Edit(/**/.git/**)`), which `acceptEdits` would otherwise let
+  through. So is `git rebase --exec`/`-x`, and `--output` on any git command, which
   writes where it likes (a hook script included). `git fetch --upload-pack`
   runs a command. Git accepts any unambiguous prefix of a long option, so the
   rules match the shortest one (`--upl`, `--ex`, `--rece`). `git push
@@ -84,7 +113,10 @@ agent's own work in progress.
   into its filesystem rules.
 
 Rules match text, so they are a guard against mistakes, not against a
-determined attacker. A combined flag (`git rebase -ix`) or a quote
+determined attacker. A combined flag (`git rebase -ix`, `git push -uf`), a
+tag pushed by its short name (`git push origin v1.0`), a glob or variable
+that spells `.git` (`cp x .gi?/hooks/pre-commit`), a shell redirect
+(`echo … > .git/hooks/pre-commit`), or a quote
 inside an option in Bash (`--ex''ec`) gets past an ask. The PowerShell tool
 parses the command first, and `--%`, splatting (`git @args`) or a `$env:`
 assignment make it prompt. Sandboxed Bash or a PreToolUse hook is the way to
@@ -128,9 +160,14 @@ Linux and WSL2; not native Windows).
 Naming a file isn't always reading it, and three common shapes pass:
 redirection targets (`echo 'X=1' >> .env` writes and prints nothing),
 `echo`/`printf` arguments (`echo .env >> .gitignore` prints the word), and
-here-doc bodies sent to `cat`, `tee`, `patch`, `git commit`/`apply`/`am`/`notes`/`tag`
-or `gh pr`/`issue`/`api`/`release`/`gist` (a commit message or
-`cat > notes.md <<'EOF'` that mentions `.env`). A command or process
+here-doc bodies read as text (a commit message or `cat > notes.md <<'EOF'`
+that mentions `.env`). Only exact shapes count: `cat` or `tee` with no options
+but `tee -a`, `git commit`/`tag`/`notes` with `-F -` or `--file=-`, and `gh`
+with `--body-file -`, `--notes-file -` or `--input -`. A receiver that reads
+the body as paths or opens files it names (`--stdin-paths`,
+`--pathspec-from-file=-`, `patch`, `git apply`, `git am`) gets it scanned, as
+does a `<<EOF` line ending in `|` or `&&`, and a separator in quotes, in `${ }`
+or after a `#`, which can fake the receiver. A command or process
 substitution (`echo $(cat .env)`, `echo >(cat .env)`), an input redirect
 (`< .env`, `<> .env`), `echo` text piped on (`echo .env | xargs cat`), a body sent anywhere else (`bash <<EOF`, `source /dev/stdin <<EOF`)
 or piped on to anything else (`cat <<EOF | sh`), a body with an unquoted
