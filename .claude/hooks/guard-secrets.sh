@@ -65,15 +65,45 @@ if [ "${#deny[@]}" -eq 1 ] && [[ $command != *.env* && $command != *.pem* && $co
   exit 0
 fi
 
-# Here-doc bodies sent to git, gh, cat, tee or patch (a commit message,
-# `cat > notes.md`) are text that names a file without reading it, so they're
-# dropped before scanning. Any other receiver might run the body (`bash`,
+# Here-doc bodies sent as text to git, gh, cat or tee (a commit message,
+# `cat > notes.md`) name a file without reading it, so they're dropped before
+# scanning. Any other receiver might run the body (`bash`,
 # `source /dev/stdin`, `awk -f -`), and so might a pipe or process substitution
 # around it (`cat <<EOF | sh`, `tee >(sh) <<EOF`) unless every stage is on the
 # list, so those bodies stay. An allowlist, because an interpreter list always
 # misses one. An unquoted delimiter expands $( and backticks in the body, so
 # such a body stays too (`git commit -F - <<EOF` around `$(cat .env)`).
 closed_re='(\$\(|<\()[[:alnum:]_ ./:=%@+,$-]*\)|`[[:alnum:]_ ./:=%@+,$-]*`'
+# True when ; | & can't be read as separators by splitting on them: one inside
+# quotes (`bash 'x; cat' <<EOF` would look like a cat receiver), a quote left
+# open (only `"$(` may be, for `git commit -m "$(cat <<EOF`), anything odd
+# inside ${ } (`bash ${x:-; cat } <<EOF`), or a # comment, which hides the
+# here-doc from bash so its body runs as commands (`echo # ; cat <<EOF`).
+# Quote pairing is exact here: a backslash anywhere has already kept the body.
+opaque() {
+  local s=" $1" pre c inside
+  while :; do
+    pre="${s%%[\'$Q]*}"
+    [[ $pre =~ [[:space:]\;\|\&\(]# ]] && return 0
+    [[ $pre == "$s" ]] && break
+    c="${s:${#pre}:1}"
+    s="${s:${#pre}+1}"
+    inside="${s%%"$c"*}"
+    if [[ $inside == "$s" ]]; then
+      [[ $c == "$Q" && ($s == *'$('* || $s == *'`'*) && $s != *[\;\|\&]* ]] && break
+      return 0
+    fi
+    [[ $inside == *[\;\|\&]* ]] && return 0
+    s="${s:${#inside}+1}"
+  done
+  s=$1
+  while [[ $s == *'${'* ]]; do
+    s="${s#*'${'}"
+    inside="${s%%\}*}"
+    [[ $inside == "$s" || $inside == *[\;\|\&\{\'$Q]* ]] && return 0
+  done
+  return 1
+}
 scan=$command
 for _ in 1 2 3 4 5 6 7 8; do
   [[ $scan == *'<<'* ]] || break
@@ -95,13 +125,21 @@ for _ in 1 2 3 4 5 6 7 8; do
   # Anything else ($'EOF', E\OF) quote-removes in ways this can't follow, and a
   # misread delimiter would drop the commands after the body: keep it instead.
   [[ $delim =~ ^[A-Za-z0-9_.-]+$ ]] || { scan="$before $after"; continue; }
-  line="${body:0:500}"
-  line="${line%%;*}"
-  line="${line//||/ }"
   # Past this length the checks below get slow, and real commit or PR commands
   # are far shorter, so keep the body rather than spend the hook's time budget.
   ((${#before} > 2000)) && { scan="$before $after"; continue; }
+  # The rest of the `<<EOF` line, all of it: a pipe past a cut-off point would
+  # be missed. A line ending in | or && continues after the terminator, so the
+  # program on the line after it gets the body (`cat <<EOF |` … `EOF` / `sh`).
+  first="${body:0:2000}"
+  [[ $first == *"$NL"* ]] || { scan="$before $after"; continue; }
+  first="${first%%"$NL"*}"
+  end="${first%"${first##*[![:space:]\;]}"}"
   keep=0
+  [[ $end == *'|' || $end == *'&&' || $end == *'|&' ]] && keep=1
+  opaque "$first" && keep=1
+  line="${first%%;*}"
+  line="${line//||/ }"
   ctx=$before
   # Blank closed substitutions that hold only plain words (`cd "$(git rev-parse
   # --show-toplevel)" &&`). A quote, comment, brace, separator, backslash or a
@@ -111,11 +149,18 @@ for _ in 1 2 3 4 5 6 7 8; do
     [[ " ${BASH_REMATCH[0]//[^[:alnum:]_]/ } " == *' case '* ]] && break
     ctx="${ctx/"${BASH_REMATCH[0]}"/ }"
   done
+  opaque "$ctx" && keep=1
   segment="${ctx##*[;|&]}"
   # >( gets the command's output, so it's a receiver wherever it sits.
   [[ $before == *'>('* || $line == *'>('* ]] && keep=1
+  # Each stage reads the body on stdin, except the command around an open
+  # substitution, which gets it as an argument ("arg").
   stages=("$segment")
-  [[ $line == *'|'* ]] && IFS='|' read -r -a more <<<"${line#*|}" && stages+=("${more[@]}")
+  modes=(stdin)
+  if [[ $line == *'|'* ]]; then
+    IFS='|' read -r -a more <<<"${line#*|}"
+    for m in "${more[@]}"; do stages+=("$m") modes+=(stdin); done
+  fi
   # Inside a substitution still open, fail closed: counting brackets is fooled
   # by quotes. The here-doc must sit directly inside the last one, and whatever
   # receives the substitution counts too (`git commit -m "$(cat <<EOF`, not
@@ -128,7 +173,8 @@ for _ in 1 2 3 4 5 6 7 8; do
     [[ $ctx == *'`'* ]] && { b="${ctx%\`*}"; b=${#b}; }
     if ((b > o)); then outer="${ctx:0:b}" inner="${ctx:b+1}"; else outer="${ctx:0:o}" inner="${ctx:o+2}"; fi
     [[ $inner == *[\;\|\&\)\`]* ]] && keep=1
-    stages+=("${outer##*[;|&]}")
+    stages[0]=$inner
+    stages+=("${outer##*[;|&]}") modes+=(arg)
     # Its output becomes arguments, so it must be a message (`git commit -m "$(`,
     # `gh pr create --body "$(`), not a file name for `cat $(` or `git commit -F $(`.
     ow="${outer%[\"$Q]}"
@@ -144,9 +190,12 @@ for _ in 1 2 3 4 5 6 7 8; do
       *) keep=1 ;;
     esac
   fi
-  for stage in "${stages[@]}"; do
+  for k in "${!stages[@]}"; do
     ((keep)) && break
-    stage="${stage//$NL/ }"
+    stage="${stages[k]//$NL/ }"
+    # A bracket or brace is a subshell or group around the real receiver
+    # (`(bash; cat ) <<EOF`).
+    [[ $stage == *[\(\)\{\}]* ]] && { keep=1; break; }
     set -f
     read -r -a ws <<<"$stage"
     set +f
@@ -166,10 +215,32 @@ for _ in 1 2 3 4 5 6 7 8; do
       done
     fi
     sub="${ws[i]:-}"
+    rest=" ${ws[*]:i+1} "
+    # Only argument shapes that read stdin as text. Others read it as a list of
+    # paths (`git hash-object --stdin-paths`, `--pathspec-from-file=-`) or open
+    # the files it names (`patch -o -`, `git apply`, `git am`), so a body
+    # naming .env reads .env. The command around an open substitution is
+    # already held to a message flag above.
     case "${program##*/}" in
-      cat | tee | patch) ;;
-      git) [[ $sub =~ ^(commit|apply|am|notes|tag|hash-object)$ ]] || keep=1 ;;
-      gh) [[ $sub =~ ^(pr|issue|api|release|gist)$ ]] || keep=1 ;;
+      cat | tee)
+        for w in "${ws[@]:i}"; do
+          [[ $w == -* && $w != - && ! (${program##*/} == tee && $w =~ ^(-a|--append)$) ]] && keep=1
+        done
+        ;;
+      git)
+        [[ $sub =~ ^(commit|notes|tag)$ ]] || keep=1
+        [[ $rest == *--pathspec-from-file* || $rest == *--stdin* ]] && keep=1
+        [[ ${modes[k]} == arg || $rest =~ \ (-F\ ?|--file[=\ ])-\  ]] || keep=1
+        ;;
+      gh)
+        case "$sub:${modes[k]}" in
+          pr:arg | issue:arg | api:arg | release:arg | gist:arg) ;;
+          pr:stdin | issue:stdin | release:stdin) [[ $rest =~ \ (-F\ |--body-file[=\ ]|--notes-file[=\ ])-\  ]] || keep=1 ;;
+          api:stdin) [[ $rest =~ \ --input[=\ ]-\  ]] || keep=1 ;;
+          gist:stdin) [[ $rest == ' create '*' - '* ]] || keep=1 ;;
+          *) keep=1 ;;
+        esac
+        ;;
       *) keep=1 ;;
     esac
   done
