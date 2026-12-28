@@ -1,6 +1,6 @@
 {
   "source": "evansmith1377/claude-seed",
-  "commit": "cb357d0de0b24740ecb7b0905a6d6643e24345ac",
+  "commit": "43a8a9a6c187568559594ad11faedf4bdbc3e2da",
   "seededAt": "2026-12-05",
   "capabilities": {
     "claude-md-house-style": {
@@ -41,7 +41,7 @@
         ".gitattributes: *.sh text eol=lf, since * text=auto would check hooks out with CRLF on Windows"
       ],
       "files": {
-        ".claude/hooks/guard-secrets.sh": "sha256:8c788dbac42b3784a978bcbfbbb96c0416442e2744587ee3bbd3559fff8141c0",
+        ".claude/hooks/guard-secrets.sh": "sha256:8630caa0dfc69aa4769447a7b199c260f40c4404e435dc3c2f6f4bccbbf821c1",
         ".claude/settings.json#hooks.PreToolUse:.claude/hooks/guard-secrets.sh": "sha256:6d6d4160cccdba5f9e93be0c865ce34f44b212d7c32e39f1d8c4a353d6c12516",
         ".claude/README.md": "sha256:e7519d147ff0abf3c28ebb476ea4cdb3665f66b82e076a0d2ef68c335c83cf7a"
       }
